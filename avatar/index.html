@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poolside Avatar Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #0e1114; --panel: #15191d; --panel-2: #1c2126; --line: #283037; --line-2: #34404a;
+    --text: #e8ebee; --muted: #8f9aa3; --accent: #2ec4b6; --accent-ink: #062e2b; --gold: #e6c476; --danger: #e5484d;
+    --display: 'Outfit', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --ui: 'IBM Plex Sans', 'Helvetica Neue', Arial, system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --radius: 10px; --panel-w: 380px;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--ui); }
+  * { box-sizing: border-box; }
+  #app { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr var(--panel-w); overflow: hidden; }
+  #viewport { position: relative; min-width: 0; }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .brand { position: absolute; left: 20px; top: calc(16px + env(safe-area-inset-top, 0px)); pointer-events: none; }
+  .brand h1 { margin: 0; font: 600 22px/1.1 var(--display); letter-spacing: -0.01em; }
+  .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; max-width: 42ch; }
+  .brand b { color: var(--accent); font-weight: 500; }
+  .hud { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; }
+  .quickbar { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .quickbar::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(21, 25, 29, .82); color: var(--text); font: 500 13px var(--ui); cursor: pointer; backdrop-filter: blur(8px); }
+  .chip:hover { border-color: var(--accent); }
+  .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; padding: 10px 14px; border-radius: 16px; background: #fff; color: #10151a; font: 500 14px/1.35 var(--ui); box-shadow: 0 10px 30px rgba(0,0,0,.35); pointer-events: none; }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+  .toast { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 9px 14px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line-2); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  #panel { display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; padding-top: env(safe-area-inset-top, 0px); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tabs button { flex: 1 0 auto; padding: 12px 10px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 500 12.5px var(--ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab { display: none; flex: 1; overflow-y: auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .tab.active { display: block; }
+  .tab h2 { margin: 18px 0 8px; font: 600 11.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .tab h2:first-child { margin-top: 0; }
+  .tab p.hint { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  .btn { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: 500 13px var(--ui); cursor: pointer; text-align: left; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); text-align: center; }
+  .btn.ghost { background: transparent; }
+  .btn.wide { width: 100%; text-align: center; }
+  .btn small { display: block; color: inherit; opacity: .65; font-weight: 400; font-size: 11px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .row label { flex: 1; color: var(--text); }
+  .row .val { font: 12px var(--mono); color: var(--muted); min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  select, input[type=number], textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: 13px var(--ui); }
+  textarea { resize: vertical; min-height: 64px; }
+  input[type=range] { flex: 2; accent-color: var(--accent); }
+  input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .swatch.active { border-color: var(--accent); }
+  .seq { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .seq li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+  .seq li .n { font: 12px var(--mono); color: var(--accent); }
+  .seq li span { flex: 1; }
+  .seq li button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; }
+  .seq li.playing { border-color: var(--accent); }
+  pre { margin: 0; padding: 12px; border-radius: 8px; background: #0b0e11; border: 1px solid var(--line); font: 11.5px/1.5 var(--mono); color: #c9d1d9; overflow-x: auto; white-space: pre; }
+  kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12.5px; color: var(--muted); }
+  #panelToggle { display: none; }
+  .note { padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--panel-2); border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    #panel { border-left: 0; border-top: 1px solid var(--line); max-height: 46vh; padding-top: 0; }
+    #panel.collapsed { max-height: 44px; }
+    #panel.collapsed .tab { display: none; }
+    #panelToggle { display: block; position: absolute; right: 12px; top: 6px; }
+    .brand p { display: none; }
+    .quickbar { bottom: 12px; }
+    :root { --panel-w: 100%; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <canvas id="stage" aria-label="3D avatar viewport"></canvas>
+    <header class="brand">
+      <h1>Poolside Avatar Studio</h1>
+      <p>Rigged 3D avatar modelled on your clip. <b>Drag</b> to orbit, <b>scroll</b> to zoom, press <b>1–9</b> for gestures.</p>
+    </header>
+    <div class="hud">
+      <button class="chip" data-cam="full" title="Full body">Full</button>
+      <button class="chip" data-cam="portrait" title="Portrait">Face</button>
+      <button class="chip" data-cam="hands" title="Hands">Hands</button>
+      <button class="chip" id="btnOrbit" title="Auto-rotate">Orbit</button>
+    </div>
+    <div id="bubble" class="bubble" hidden></div>
+    <nav id="quickbar" class="quickbar" aria-label="Quick gestures"></nav>
+    <div id="toast" class="toast" role="status"></div>
+  </div>
+
+  <aside id="panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button data-tab="gestures" class="active">Gestures</button>
+      <button data-tab="outfit">Outfit</button>
+      <button data-tab="body">Body</button>
+      <button data-tab="scene">Scene</button>
+      <button data-tab="actions">Actions</button>
+      <button data-tab="export">Export</button>
+    </div>
+    <button id="panelToggle" class="chip" aria-label="Collapse panel">▾</button>
+
+    <section class="tab active" data-tab="gestures">
+      <h2>Gestures</h2>
+      <p class="hint">One-shot gestures return to idle when they finish. Looping ones (dance, walk) run until you stop them.</p>
+      <div id="gestureGrid" class="grid"></div>
+      <div class="row" style="margin-top:10px"><button id="btnStop" class="btn wide ghost">Stop · back to idle</button></div>
+      <div class="row"><label for="rngFade">Blend time</label><input id="rngFade" type="range" min="0.05" max="1" step="0.05" value="0.35"><span class="val" id="valFade">0.35s</span></div>
+      <h2>Expression</h2>
+      <div id="exprChips" class="swatches"></div>
+      <h2>Attention</h2>
+      <div class="row"><label for="lookMode">Eyes &amp; head follow</label><select id="lookMode" style="width:auto"><option value="cursor">Cursor</option><option value="camera">Camera</option><option value="off">Nothing</option></select></div>
+    </section>
+
+    <section class="tab" data-tab="outfit">
+      <h2>Outfit</h2>
+      <div class="row"><label for="selOnePiece">One-piece</label><select id="selOnePiece" style="width:58%"></select><input type="color" id="colOnePiece" title="One-piece colour"></div>
+      <div class="row"><label for="selTop">Top</label><select id="selTop" style="width:58%"></select><input type="color" id="colTop" title="Top colour"></div>
+      <div class="row"><label for="selBottom">Bottom</label><select id="selBottom" style="width:58%"></select><input type="color" id="colBottom" title="Bottom colour"></div>
+      <div class="row"><label for="selShoes">Footwear</label><select id="selShoes" style="width:58%"></select><input type="color" id="colShoes" title="Shoe colour"></div>
+      <h2>Accessories</h2>
+      <div id="accList"></div>
+      <div class="row"><label for="colAccessory">Cap / accessory colour</label><input type="color" id="colAccessory"></div>
+      <h2>Hair</h2>
+      <div class="row"><label for="selHair">Style</label><select id="selHair" style="width:58%"></select><input type="color" id="colHair" title="Hair colour"></div>
+      <div class="grid" style="margin-top:12px"><button id="btnRandomOutfit" class="btn">Surprise me</button><button id="btnResetOutfit" class="btn ghost">Back to the clip's look</button></div>
+    </section>
+
+    <section class="tab" data-tab="body">
+      <h2>Proportions</h2>
+      <div class="row"><label for="rngHeight">Height</label><input id="rngHeight" type="range" min="0.85" max="1.15" step="0.01" value="1"><span class="val" id="valHeight">175 cm</span></div>
+      <div class="row"><label for="rngBuild">Build</label><input id="rngBuild" type="range" min="0.85" max="1.25" step="0.01" value="1"><span class="val" id="valBuild">1.00</span></div>
+      <div class="row"><label for="rngBust">Bust</label><input id="rngBust" type="range" min="0" max="1.6" step="0.05" value="1"><span class="val" id="valBust">1.00</span></div>
+      <div class="row"><label for="rngWaist">Waist</label><input id="rngWaist" type="range" min="0.8" max="1.3" step="0.01" value="1"><span class="val" id="valWaist">1.00</span></div>
+      <div class="row"><label for="rngHips">Hips</label><input id="rngHips" type="range" min="0.8" max="1.3" step="0.01" value="1"><span class="val" id="valHips">1.00</span></div>
+      <h2>Skin tone</h2>
+      <div id="skinSwatches" class="swatches"></div>
+      <div class="row"><label for="colSkin">Custom</label><input type="color" id="colSkin"></div>
+      <h2>Features</h2>
+      <div class="row"><label for="colEyes">Eye colour</label><input type="color" id="colEyes"></div>
+      <div class="row"><label for="colLips">Lip colour</label><input type="color" id="colLips"></div>
+      <button id="btnResetBody" class="btn wide ghost" style="margin-top:8px">Reset to the clip's proportions</button>
+    </section>
+
+    <section class="tab" data-tab="scene">
+      <h2>Environment</h2>
+      <div class="grid"><button class="btn" data-env="studio">Studio<small>neutral backdrop, soft key light</small></button><button class="btn" data-env="pool">Infinity pool<small>the clip's setting</small></button></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="chkWater"> Stand in the water (pool only)</label>
+      <h2>Camera</h2>
+      <div class="grid three"><button class="btn" data-cam="full">Full body</button><button class="btn" data-cam="portrait">Portrait</button><button class="btn" data-cam="hands">Hands</button><button class="btn" data-cam="back">Back</button><button class="btn" data-cam="low">Low angle</button><button class="btn" data-cam="top">High angle</button></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="chkAutoRotate"> Slowly orbit the avatar</label>
+      <h2>Light</h2>
+      <div class="row"><label for="rngExposure">Exposure</label><input id="rngExposure" type="range" min="0.5" max="1.8" step="0.05" value="1"><span class="val" id="valExposure">1.00</span></div>
+      <div class="row"><label for="rngSun">Sun angle</label><input id="rngSun" type="range" min="-180" max="180" step="5" value="0"><span class="val" id="valSun">0°</span></div>
+    </section>
+
+    <section class="tab" data-tab="actions">
+      <h2>Speak</h2>
+      <p class="hint">Uses your browser's voice. The mouth animates while she talks.</p>
+      <textarea id="txtSay" placeholder="Type something for her to say…">Hey! Welcome to the pool. Want to see a gesture?</textarea>
+      <div class="grid" style="margin-top:8px"><button id="btnSay" class="btn primary">Say it</button><button id="btnSayGesture" class="btn">Say it with a wave</button></div>
+      <h2>Sequence</h2>
+      <p class="hint">Chain gestures into a routine. Each step waits for the gesture to finish, then pauses.</p>
+      <div class="row"><select id="seqGesture" style="flex:2"></select><input type="number" id="seqPause" min="0" max="10" step="0.5" value="0.5" style="width:70px" title="Pause after (s)"><button id="btnSeqAdd" class="btn">Add</button></div>
+      <ol id="seqList" class="seq"></ol>
+      <div class="grid three"><button id="btnSeqPlay" class="btn primary">Play</button><button id="btnSeqStop" class="btn">Stop</button><button id="btnSeqClear" class="btn ghost">Clear</button></div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="chkSeqLoop"> Loop the sequence</label>
+      <h2>Autopilot</h2>
+      <label class="check"><input type="checkbox" id="chkAutopilot"> Perform a random gesture every <input type="number" id="numAutopilot" min="2" max="60" step="1" value="6" style="width:64px;margin:0 6px"> s</label>
+      <h2>Keyboard</h2>
+      <div class="keys"><span><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd></span><span>first ten gestures</span><span><kbd>Esc</kbd></span><span>stop, back to idle</span><span><kbd>Space</kbd></span><span>pause / resume animation</span><span><kbd>F</kbd> <kbd>P</kbd> <kbd>H</kbd></span><span>full body / portrait / hands camera</span></div>
+    </section>
+
+    <section class="tab" data-tab="export">
+      <h2>Export</h2>
+      <div class="note">Downloads are blocked inside some embedded viewers. If nothing happens, open the page from the repository or a local server.</div>
+      <div class="grid"><button id="btnGLB" class="btn primary">Download .glb<small style="opacity:.8">rigged mesh + all gesture clips</small></button><button id="btnPNG" class="btn">Screenshot .png</button></div>
+      <h2>Presets</h2>
+      <div class="grid three"><button id="btnSavePreset" class="btn">Save JSON</button><label class="btn" for="filePreset" style="text-align:center">Load JSON</label><input type="file" id="filePreset" accept="application/json" hidden><button id="btnCopyPreset" class="btn">Copy</button></div>
+      <h2>Script it — <code>window.avatar</code></h2>
+      <p class="hint">Open the browser console and drive her from code.</p>
+      <pre id="apiDoc">avatar.play('wave')            // any gesture id
+avatar.play('dance')           // loops until avatar.stop()
+avatar.say('Hi there!')        // speech + lip-sync
+avatar.setExpression('grin')   // neutral, smile, grin, smirk,
+                               // surprised, wink, sad, angry…
+avatar.setOutfit({ top: 'hoodie', bottom: 'jeans',
+  shoes: 'sneakers', colors: { top: '#c8102e' } })
+avatar.toggleAccessory('sunglasses')
+avatar.setHair('down', '#5a3a1e')
+avatar.setBody({ height: 1.05, build: 1.1 })
+avatar.setScene('pool'); avatar.camera('portrait')
+await avatar.sequence([
+  { gesture: 'wave' }, { gesture: 'thumbsUp', pause: 1 } ])
+avatar.exportGLB()             // Blob of the rigged model
+avatar.list.gestures           // ids, labels, durations</pre>
+    </section>
+  </aside>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
